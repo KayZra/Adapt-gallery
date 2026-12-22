@@ -282,7 +282,7 @@ function render(d){
   if(capa){const im=new Image();im.alt='';im.fetchPriority='high';$('moldura').prepend(im);tentar(im,encodeURI(capa),()=>im.classList.add('on'))}
   const nl=fotos.filter(f=>f.driveId).length;
   if(nl){$('aba-lib').hidden=false;$('n-lib').textContent=nl;aba='lib';$('aba-todas').setAttribute('aria-selected','false');$('aba-lib').setAttribute('aria-selected','true');
-    const e=$('preco');e.hidden=false;e.innerHTML=`Suas ${nl} fotos estão liberadas<span>Toque em “Baixar” em cada foto para salvar o arquivo original, em alta qualidade e sem marca d'água.</span>`}
+    const e=$('preco');e.hidden=false;e.innerHTML=`Suas ${nl} fotos estão liberadas<span>Toque em “Baixar” em cada foto. A marca d'água aparece só na prévia: o arquivo baixado vem em alta qualidade e sem marca.</span>`}
   vis=indices();contar();layout();
 }
 
