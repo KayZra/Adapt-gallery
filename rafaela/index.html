@@ -149,7 +149,7 @@ img{-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-tou
 .preco span{display:block;font:300 15px/1.3 var(--f-corpo);letter-spacing:0;text-transform:none;color:var(--texto-2)}
 .baixar{position:absolute;z-index:2;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;background:#FF8400;color:#111;font:800 14px/1 var(--f-sub);letter-spacing:.05em;text-transform:uppercase;text-decoration:none;box-shadow:0 4px 14px rgba(255,132,0,.35)}
 .baixar .ic{width:16px;height:16px}
-#lb-dl[hidden],.aba[hidden]{display:none}
+#lb-dl[hidden],#lb-sel[hidden],.marcar[hidden],.aba[hidden]{display:none}
 .envio{position:fixed;z-index:30;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translate(-50%,140%);width:min(640px,calc(100% - 20px));border-radius:999px;padding:8px 8px 8px 22px;display:flex;align-items:center;gap:12px;transition:transform .35s ease}
 .envio.on{transform:translate(-50%,0)}
 .envio p{margin:0;margin-right:auto;font:800 18px/1.1 var(--f-sub);letter-spacing:.04em;text-transform:uppercase}
@@ -273,6 +273,8 @@ function render(d){
   D=d;fotos=Array.isArray(d.fotos)?d.fotos:[];CHAVE='adapt-sel-'+(d.id||d.cliente||'galeria');
   if(d.preco){const e=$('preco');e.hidden=false;e.innerHTML=textoPreco()+(d.preco.minDesconto?'':'')}
   const valid=new Set(fotos.map(f=>f.nome));sel=new Set(ler().filter(n=>valid.has(n)));
+  /* foto já paga sai da seleção, para não ser cobrada de novo */
+  for(const f of fotos)if(f.driveId)sel.delete(f.nome);gravar();
   document.title=`${d.cliente||'Galeria'} — Seleção de fotos — AdaptStudio`;
   $('casal').textContent=d.cliente||'Galeria';
   $('data').textContent=[fmtData(d.data),d.local].filter(Boolean).join(' · ');
@@ -292,7 +294,7 @@ function layout(){
   cols=n;const hs=Array(n).fill(0),b=Array.from({length:n},()=>[]);
   vis.forEach(i=>{const f=fotos[i];const r=(f.h&&f.w)?f.h/f.w:1.5;const k=hs.indexOf(Math.min(...hs));b[k].push(i);hs[k]+=r});
   $('grid').innerHTML=b.map(c=>`<div class="col">${c.map(i=>{const f=fotos[i];
-    return `<div class="tile" data-i="${i}"><img data-src="${src(f.mini||f.arquivo)}" alt="" decoding="async" draggable="false"><div class="escudo" role="button" tabindex="0" aria-label="Ver foto ${esc(f.nome)} em tela cheia"></div><button class="marcar" type="button">${CHECK}</button>${f.driveId?`<a class="baixar" href="${dlUrl(f)}" target="_blank" rel="noopener" aria-label="Baixar ${esc(f.nome)} em alta qualidade"><svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 4v11\"/><path d=\"m7 10 5 5 5-5\"/><path d=\"M5 20h14\"/></svg>Baixar</a>`:''}</div>`}).join('')}</div>`).join('');
+    return `<div class="tile" data-i="${i}"><img data-src="${src(f.mini||f.arquivo)}" alt="" decoding="async" draggable="false"><div class="escudo" role="button" tabindex="0" aria-label="Ver foto ${esc(f.nome)} em tela cheia"></div><button class="marcar" type="button"${f.driveId?' hidden':''}>${CHECK}</button>${f.driveId?`<a class="baixar" href="${dlUrl(f)}" target="_blank" rel="noopener" aria-label="Baixar ${esc(f.nome)} em alta qualidade"><svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 4v11\"/><path d=\"m7 10 5 5 5-5\"/><path d=\"M5 20h14\"/></svg>Baixar</a>`:''}</div>`}).join('')}</div>`).join('');
   for(const t of $('grid').querySelectorAll('.tile')){const f=fotos[+t.dataset.i];t.style.paddingBottom=((f.w&&f.h)?(f.h/f.w*100):150).toFixed(3)+'%';marcarTile(t)}
   carregarGrade();
 }
@@ -322,7 +324,7 @@ function build(){
   lbLista=vis.slice();
   $('trilho').innerHTML=lbLista.map(i=>`<div class="slide"><img data-src="${src(fotos[i].arquivo)}" alt="" decoding="async" draggable="false"><div class="escudo"></div></div>`).join('');
 }
-function botaoLb(){const f=fotos[lbLista[cur]];if(!f)return;const on=sel.has(f.nome),b=$('lb-sel');b.classList.toggle('marcada-lb',on);b.querySelector('span').textContent=on?'Selecionada':'Selecionar';const dl=$('lb-dl');dl.hidden=!f.driveId;if(f.driveId)dl.href=dlUrl(f)}
+function botaoLb(){const f=fotos[lbLista[cur]];if(!f)return;const on=sel.has(f.nome),b=$('lb-sel');b.classList.toggle('marcada-lb',on);b.querySelector('span').textContent=on?'Selecionada':'Selecionar';b.hidden=!!f.driveId;const dl=$('lb-dl');dl.hidden=!f.driveId;if(f.driveId)dl.href=dlUrl(f)}
 function update(){
   $('cnt').innerHTML=`${cur+1} <i>/ ${lbLista.length}</i>`;
   const sl=$('trilho').children;
@@ -355,7 +357,27 @@ $('links').innerHTML=L.join('');
 
 const pegar=n=>fetch('data.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()})
   .catch(e=>n<4?new Promise(ok=>setTimeout(ok,800*2**n)).then(()=>pegar(n+1)):Promise.reject(e));
-pegar(0).then(render).catch(()=>{$('casal').textContent='Galeria indisponível';$('grid').innerHTML='<p class="estado">Não foi possível carregar as fotos. Atualize a página ou fale com a AdaptStudio.</p>'});
+/* fotos pagas: os links ficam cifrados no data.json e só abrem com a chave do link enviado ao cliente (#f=...) */
+const deB64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function liberar(d){
+  if(!d.liberadas)return d;
+  const K='adapt-chave-'+(d.id||'galeria'),doLink=(/^#f=([\w-]+)$/.exec(location.hash)||[])[1];
+  let salva=null;try{salva=localStorage.getItem(K)}catch(e){}
+  for(const k of [doLink,salva]){
+    if(!k)continue;
+    try{
+      const b=deB64(d.liberadas),c=await crypto.subtle.importKey('raw',deB64(k),'AES-GCM',false,['decrypt']);
+      const m=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},c,b.slice(12))));
+      for(const f of d.fotos)if(m[f.nome])f.driveId=m[f.nome];
+      try{localStorage.setItem(K,k)}catch(e){}
+      return d;
+    }catch(e){}
+  }
+  if(doLink)aviso('Link de download incompleto. Peça um novo no WhatsApp.');
+  return d;
+}
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#f='))location.reload()});
+pegar(0).then(liberar).then(render).catch(()=>{$('casal').textContent='Galeria indisponível';$('grid').innerHTML='<p class="estado">Não foi possível carregar as fotos. Atualize a página ou fale com a AdaptStudio.</p>'});
 }
 </script>
 </body>
